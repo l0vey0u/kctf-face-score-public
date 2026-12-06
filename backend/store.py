@@ -1,7 +1,3 @@
-# Selected verbatim excerpts from backend/store.py.
-# REDACTED: the remaining application code. This excerpt is not runnable.
-
-# REDACTED: code before connection.
 def connection():
     db = sqlite3.connect(DB_PATH, timeout=5)
     try:
@@ -15,7 +11,6 @@ def connection():
         db.close()
 
 
-# REDACTED: code before checkpoint.
 def checkpoint():
     try:
         with connection() as db:
@@ -24,7 +19,6 @@ def checkpoint():
         pass
 
 
-# REDACTED: code before cache_secret.
 def cache_secret():
     path = os.path.join(os.path.dirname(DB_PATH), "cache.key")
     try:
@@ -43,7 +37,6 @@ def cache_secret():
     return secret
 
 
-# REDACTED: code before cached_score.
 def cached_score(namespace, image_digest):
     with connection() as db:
         row = db.execute("""SELECT response FROM score_cache
@@ -52,7 +45,6 @@ def cached_score(namespace, image_digest):
     return row["response"] if row else None
 
 
-# REDACTED: code before cache_score.
 def cache_score(namespace, image_digest, response, ttl):
     expiry = time.time() + ttl
     with connection() as db:
@@ -66,7 +58,6 @@ def cache_score(namespace, image_digest, response, ttl):
         )""")
 
 
-# REDACTED: code before expire_score_cache.
 def expire_score_cache():
     """Remove expired photo-derived cache rows even without new scores."""
     with connection() as db:
@@ -76,7 +67,6 @@ def expire_score_cache():
     return removed
 
 
-# REDACTED: code before add_history.
 def add_history(user_id, score, comment, thumbnail):
     with connection() as db:
         cursor = db.execute("""INSERT INTO history(user_id,score,comment,thumbnail,created_at)
@@ -84,14 +74,12 @@ def add_history(user_id, score, comment, thumbnail):
         return cursor.lastrowid
 
 
-# REDACTED: code before history_thumbnail.
 def history_thumbnail(user_id, entry_id):
     with connection() as db:
         row = db.execute("SELECT thumbnail FROM history WHERE id=? AND user_id=?", (entry_id, user_id)).fetchone()
     return row["thumbnail"] if row else None
 
 
-# REDACTED: code before remove_history.
 def remove_history(user_id, entry_id):
     with connection() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -105,14 +93,12 @@ def remove_history(user_id, entry_id):
     return True
 
 
-# REDACTED: code before ranking_thumbnail.
 def ranking_thumbnail(rank_id):
     with connection() as db:
         row = db.execute("SELECT thumbnail FROM rankings WHERE id=?", (rank_id,)).fetchone()
     return row["thumbnail"] if row else None
 
 
-# REDACTED: code before remove_ranking.
 def remove_ranking(user_id, rank_id):
     with connection() as db:
         cursor = db.execute("DELETE FROM rankings WHERE id=? AND owner_user_id=?", (rank_id, user_id))
