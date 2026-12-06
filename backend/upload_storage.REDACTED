@@ -1,0 +1,60 @@
+Selected verbatim excerpts from backend/backend.py.
+REDACTED: all other code. This file is not runnable.
+
+REDACTED
+MAX_BYTES = 10 * 1024 * 1024
+
+REDACTED
+TTL = 12 * 60 * 60
+
+REDACTED
+key = digest(photo)
+
+REDACTED
+saved = store.cached_score(CACHE_NAMESPACE, b"r" + key)
+
+REDACTED
+outcome, crop, _count, focus = process_image(photo)
+
+REDACTED
+face_hash, descriptors = features(crop)
+
+REDACTED
+"digest": digest(crop),
+
+REDACTED
+store.cache_score(CACHE_NAMESPACE, b"f" + candidate["digest"], core_response[1], TTL)
+
+REDACTED
+store.cache_score(CACHE_NAMESPACE, b"r" + key, response[1], TTL)
+
+REDACTED
+"thumbnail": thumbnail,
+
+REDACTED
+"expires": now + 10 * 60,
+
+REDACTED
+if mode == "private" and not user:
+            return self.fail(401, "login_required")
+
+REDACTED
+photo = self.rfile.read(length)
+            if len(photo) != length:
+                return self.fail(400, "invalid_image")
+            trace(request_id, "upload_received", bytes=length, mode=mode)
+
+REDACTED
+status, body = (evaluate_private(photo, request_id, subjects, reservation) if mode == "private"
+                                else evaluate(photo, request_id, bool(user), subjects, reservation))
+
+REDACTED
+thumbnail = thumbnail_for(photo, bool(user)) if score_eligible or (user and mode == "normal") else None
+
+REDACTED
+if user and mode == "normal":
+                history_id = store.add_history(user["id"], result["score"], result["comment"], thumbnail)
+
+REDACTED
+if pending and pending["owner"] in owners:
+                del pending_scores[data["ticket"]]

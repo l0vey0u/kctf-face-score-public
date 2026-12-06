@@ -1,0 +1,20 @@
+# Selected verbatim excerpts from backend/photo_match.py.
+# REDACTED: the remaining application code. This excerpt is not runnable.
+
+# REDACTED: code before features.
+def features(photo):
+    image = cv2.imdecode(np.frombuffer(photo, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if image is None:
+        raise ValueError("invalid face image")
+    if image.shape != (384, 384):
+        image = cv2.resize(image, (384, 384))
+    small = cv2.resize(image, (32, 32))
+    dct = cv2.dct(np.float32(small))[:8, :8]
+    median = np.median(dct.flatten()[1:])
+    bits = dct.flatten() > median
+    perceptual_hash = sum(int(bit) << index for index, bit in enumerate(bits))
+    orb = cv2.ORB_create(nfeatures=500, fastThreshold=8)
+    mask = np.zeros(image.shape, np.uint8)
+    cv2.ellipse(mask, (192, 192), (125, 145), 0, 0, 360, 255, -1)
+    _points, descriptors = orb.detectAndCompute(image, mask)
+    return perceptual_hash, descriptors

@@ -1,0 +1,120 @@
+# Selected verbatim excerpts from backend/backend.py.
+# REDACTED: the remaining application code. This excerpt is not runnable.
+
+# REDACTED: code before digest.
+def digest(data):
+    global SECRET
+    if SECRET is None:
+        SECRET = store.cache_secret()
+    return hmac.new(SECRET, data, hashlib.sha256).digest()
+
+
+# REDACTED: code before inspect.
+def inspect(photo, request_id):
+    try:
+        with Image.open(io.BytesIO(photo)) as image:
+            width, height, format_name = image.width, image.height, image.format
+    except Exception:
+        trace(request_id, "image_decode_failed")
+        return "invalid_image"
+    trace(request_id, "image_inspected", width=width, height=height, format=format_name)
+    if format_name not in ("JPEG", "PNG", "WEBP") or min(width, height) < 64:
+        return "invalid_image"
+    if max(width, height) > 8192 or width * height > 24_000_000:
+        return "image_too_large"
+    return None
+
+
+# REDACTED: code before clean_cache.
+def clean_cache(now):
+    for key, (expiry, _) in list(raw_cache.items()):
+        if expiry <= now:
+            del raw_cache[key]
+    face_cache[:] = [entry for entry in face_cache if entry["expiry"] > now or not entry["event"].is_set()]
+    while len(raw_cache) > 10_000:
+        raw_cache.popitem(last=False)
+    while len(face_cache) > MAX_ENTRIES and face_cache[0]["event"].is_set():
+        face_cache.pop(0)
+
+
+# REDACTED: code before call_core.
+def call_core(crop, request_id):
+    request = urllib.request.Request(
+        CORE_URL,
+        data=crop,
+        headers={"Content-Type": "image/jpeg", "X-Request-Id": request_id},
+        method="POST",
+    )
+    start = time.monotonic()
+    trace(request_id, "core_start", crop_bytes=len(crop))
+    try:
+        with opener.open(request, timeout=52) as response:
+            body = response.read(16 * 1024)
+    except urllib.error.HTTPError as error:
+        logging.warning("core request failed: req=%s status=%d elapsed_ms=%d", request_id, error.code, round((time.monotonic() - start) * 1000))
+        return error_response("model_unavailable")
+    except (urllib.error.URLError, TimeoutError) as error:
+        logging.warning("core request failed: req=%s error_type=%s elapsed_ms=%d", request_id, type(error).__name__, round((time.monotonic() - start) * 1000))
+        return error_response("model_unavailable")
+    trace(request_id, "core_response", elapsed_ms=round((time.monotonic() - start) * 1000), body_bytes=len(body))
+    try:
+        result = json.loads(body)
+        if not 0 <= result["score"] <= 100 or not isinstance(result["comment"], str):
+            raise ValueError("bad score")
+    except (ValueError, KeyError, TypeError) as error:
+        trace(request_id, "core_json_invalid", error_type=type(error).__name__)
+        return error_response("model_unavailable")
+    return 200, body
+
+
+# REDACTED: code before evaluate_private.
+def evaluate_private(photo, request_id, quota_subjects, reservation):
+    """Never read or populate the shared photo/result caches."""
+    invalid = inspect(photo, request_id)
+    if invalid:
+        return error_response(invalid)
+    with member_detection_slots:
+        outcome, crop, count, focus = process_image(photo)
+    trace(request_id, "private_face_detected", outcome=outcome, count=count)
+    if outcome != "accepted":
+        return error_response(outcome)
+    reservation.extend(store.reserve_score_quota(quota_subjects))
+    with member_core_slots:
+        return with_focus(call_core(crop, request_id), focus)
+
+
+# REDACTED: code before thumbnail_for.
+def thumbnail_for(photo, member=False):
+    with (member_detection_slots if member else guest_detection_slots):
+        outcome, crop, _count, _focus = process_image(photo)
+    if outcome != "accepted":
+        return None
+    with Image.open(io.BytesIO(crop)) as image:
+        image = image.convert("RGB")
+        image.thumbnail((256, 256))
+        output = io.BytesIO()
+        image.save(output, format="JPEG", quality=78, optimize=True)
+        return output.getvalue()
+
+
+# REDACTED: code before expire_pending.
+def expire_pending():
+    """Drop expired registration thumbnails even when no new request arrives."""
+    with pending_lock:
+        now = time.monotonic()
+        for ticket, entry in list(pending_scores.items()):
+            if entry["expires"] <= now:
+                del pending_scores[ticket]
+
+
+# REDACTED: code before pending_reaper.
+def pending_reaper():
+    while True:
+        time.sleep(30)
+        expire_pending()
+        with cache_lock:
+            clean_cache(time.monotonic())
+        try:
+            store.expire_score_cache()
+        except sqlite3.Error:
+            logging.warning("expired score cache cleanup failed")
